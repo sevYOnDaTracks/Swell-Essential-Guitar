@@ -14,6 +14,18 @@ jobs:
         run: cmake -S . -B build -A x64
       - name: Compiler
         run: cmake --build build --config Release --parallel 4 --target SwellEssentialGuitar_VST3 SwellEssentialGuitar_Standalone
+      - name: Verifier le runtime MSVC statique
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin introuvable" }
+          foreach ($bin in @('build/SwellEssentialGuitar_artefacts/Release/VST3/Swell Essential Guitar.vst3/Contents/x86_64-win/Swell Essential Guitar.vst3', 'build/SwellEssentialGuitar_artefacts/Release/Standalone/Swell Essential Guitar.exe')) {
+            if (!(Test-Path -LiteralPath $bin)) { throw "Binaire manquant : $bin" }
+            $deps = & $dumpbin.FullName /dependents $bin | Out-String
+            Write-Host $deps
+            if ($deps -match '(?i)vcruntime|msvcp|api-ms-win-crt') { throw "Dependance au runtime Visual C++ dans $bin" }
+          }
       - name: Empaqueter
         shell: pwsh
         run: |
