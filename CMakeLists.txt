@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
+# Windows : runtime Visual C++ lié en statique (aucune dépendance à VCRUNTIME140.dll), pour toutes les cibles et dépendances.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 endif()
-project(SwellEssentialGuitar VERSION 1.0.2 LANGUAGES C CXX)
+project(SwellEssentialGuitar VERSION 1.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -15,9 +17,6 @@ else()
     include(FetchContent)
     FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.10 GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(JUCE)
-endif()
-if(MSVC)
-    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
 # Monocypher (BSD-2 / CC0) : vérification Ed25519 des fichiers de licence Swell.
@@ -75,6 +74,10 @@ target_compile_definitions(SwellEssentialGuitar PUBLIC
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0)
+
+if(MSVC)
+    target_compile_options(SwellEssentialGuitar PRIVATE /utf-8)
+endif()
 
 target_link_libraries(SwellEssentialGuitar
     PRIVATE EGAssets monocypher juce::juce_audio_utils juce::juce_dsp juce::juce_cryptography

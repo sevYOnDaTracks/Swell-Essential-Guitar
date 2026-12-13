@@ -1,5 +1,6 @@
 #include "Editor.h"
 #include "BinaryData.h"
+#include "SwellLang.h"
 
 namespace essential {
 using namespace juce;
@@ -164,7 +165,7 @@ void Browser::paint(Graphics& g)
 
     g.setColour(colours::cream.withAlpha(0.55f));
     g.setFont(fonts.ui(11.0f).withExtraKerningFactor(0.24f));
-    g.drawText(String::fromUTF8("BIBLIOTHÈQUE"), Rectangle<float>(p.getX() + 22, p.getY() + 14, 160, 22), Justification::centredLeft);
+    g.drawText(swell::tr("LIBRARY", "BIBLIOTHÈQUE", "BIBLIOTECA"), Rectangle<float>(p.getX() + 22, p.getY() + 14, 160, 22), Justification::centredLeft);
 
     auto& cats = proc.catalog().categories;
     auto drawRow = [&](int i, const String& name, int count) {
@@ -183,7 +184,7 @@ void Browser::paint(Graphics& g)
         g.setFont(fonts.ui(12.0f, false));
         g.drawText(String(count), text, Justification::centredRight);
     };
-    drawRow(favouritesRow, "Favoris", (int) proc.favourites().size());
+    drawRow(favouritesRow, swell::tr("Favorites", "Favoris", "Favoritos"), (int) proc.favourites().size());
     for (int i = 0; i < (int) cats.size(); ++i) drawRow(i, cats[(size_t) i].name, (int) cats[(size_t) i].presets.size());
 
     auto list = shownPresets();
@@ -217,8 +218,9 @@ void Browser::paint(Graphics& g)
     if (list.empty()) {
         g.setColour(colours::cream.withAlpha(0.5f));
         g.setFont(fonts.ui(13.0f, false));
-        g.drawText(shown == favouritesRow ? String::fromUTF8("Aucun favori : cliquez sur l'étoile d'un preset")
-                                          : String("Aucun preset dans ce dossier"),
+        g.drawText(shown == favouritesRow ? swell::tr("No favorites yet: click a preset's star", "Aucun favori : cliquez sur l'étoile d'un preset",
+                                                        "Aún no hay favoritos: haz clic en la estrella de un preset")
+                                          : swell::tr("No presets in this folder", "Aucun preset dans ce dossier", "No hay presets en esta carpeta"),
                    p.withTrimmedLeft(204).withHeight(60), Justification::centredLeft);
     }
 }
@@ -284,11 +286,11 @@ Settings::Settings(Processor& p, const Fonts& f) : proc(p), fonts(f)
         b.painter = [this, text](Graphics& g, Rectangle<float> r, bool over, bool) { drawPill(g, r, text, over, false, fonts); };
         addAndMakeVisible(b);
     };
-    label(deactivate, String::fromUTF8("Désactiver"));
-    label(change, "Changer");
-    label(reveal, "Ouvrir");
-    label(rescan, "Rescanner");
-    close.setTitle("Fermer");
+    label(deactivate, swell::tr("Deactivate", "Désactiver", "Desactivar"));
+    label(change, swell::tr("Change", "Changer", "Cambiar"));
+    label(reveal, swell::tr("Open", "Ouvrir", "Abrir"));
+    label(rescan, swell::tr("Rescan", "Rescanner", "Reescanear"));
+    close.setTitle(swell::tr("Close", "Fermer", "Cerrar"));
     close.painter = [](Graphics& g, Rectangle<float> r, bool over, bool) {
         auto c = r.withSizeKeepingCentre(12, 12);
         g.setColour(colours::cream.withAlpha(over ? 1.0f : 0.6f));
@@ -309,13 +311,16 @@ Settings::Settings(Processor& p, const Fonts& f) : proc(p), fonts(f)
     }
     close.onClick = [this] { setVisible(false); };
     deactivate.onClick = [this] {
-        AlertWindow::showOkCancelBox(MessageBoxIconType::WarningIcon, String::fromUTF8("Désactiver la licence"),
-            String::fromUTF8("Swell Essential Guitar sera désactivé sur cet ordinateur et sa place libérée sur ton compte."),
-            String::fromUTF8("Désactiver"), "Annuler", this,
+        AlertWindow::showOkCancelBox(MessageBoxIconType::WarningIcon, swell::tr("Deactivate licence", "Désactiver la licence", "Desactivar la licencia"),
+            swell::tr("Swell Essential Guitar will be deactivated on this computer and its seat freed on your account.",
+                      "Swell Essential Guitar sera désactivé sur cet ordinateur et sa place libérée sur ton compte.",
+                      "Swell Essential Guitar se desactivará en este ordenador y su plaza quedará libre en tu cuenta."),
+            swell::tr("Deactivate", "Désactiver", "Desactivar"), swell::tr("Cancel", "Annuler", "Cancelar"), this,
             ModalCallbackFunction::create([this](int r) { if (r == 1) licence->deactivate(); }));
     };
     change.onClick = [this] {
-        chooser = std::make_unique<FileChooser>("Dossier des samples Swell Essential Guitar", proc.libraryRoot());
+        chooser = std::make_unique<FileChooser>(swell::tr("Swell Essential Guitar samples folder", "Dossier des samples Swell Essential Guitar",
+                                                          "Carpeta de samples de Swell Essential Guitar"), proc.libraryRoot());
         chooser->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this](const FileChooser& fc) {
             if (fc.getResult().isDirectory()) { proc.setLibraryRoot(fc.getResult()); if (onBankChanged) onBankChanged(); repaint(); }
         });
@@ -353,7 +358,7 @@ void Settings::paint(Graphics& g)
     auto r = c.reduced(28, 24);
     g.setColour(colours::cream);
     g.setFont(fonts.ui(20.0f).withExtraKerningFactor(0.3f));
-    g.drawText(String::fromUTF8("RÉGLAGES"), r.removeFromTop(30), Justification::centredLeft);
+    g.drawText(swell::tr("SETTINGS", "RÉGLAGES", "AJUSTES"), r.removeFromTop(30), Justification::centredLeft);
 
     auto section = [&](const String& t) {
         r.removeFromTop(16);
@@ -379,30 +384,32 @@ void Settings::paint(Graphics& g)
     };
 
     const auto info = licence->info();
-    section("LICENCE");
+    section(swell::tr("LICENCE", "LICENCE", "LICENCIA"));
     if (licence->isUnlocked()) {
-        row("Statut", info.isTrial() ? "Essai : " + String(licence->trialDaysLeft()) + " jours restants"
-                                     : String::fromUTF8("\xe2\x97\x8f Activée"), Colour(0xff6fdc8c));
-        row(String::fromUTF8("Propriétaire"), info.key.isEmpty() ? String::fromUTF8("—")
+        row(swell::tr("Status", "Statut", "Estado"),
+            info.isTrial() ? swell::tr("Trial: ", "Essai : ", "Prueba: ") + String(licence->trialDaysLeft()) + swell::tr(" days left", " jours restants", " días restantes")
+                           : swell::tr("\xe2\x97\x8f Activated", "\xe2\x97\x8f Activée", "\xe2\x97\x8f Activada"), Colour(0xff6fdc8c));
+        row(swell::tr("Owner", "Propriétaire", "Titular"), info.key.isEmpty() ? String::fromUTF8("—")
                                               : (info.name.isNotEmpty() ? info.name + "  ·  " + info.email : info.email), colours::cream.withAlpha(0.65f), 110);
-        row(String::fromUTF8("Clé"), info.key.isEmpty() ? String::fromUTF8("—") : info.key.substring(0, 11) + "-XXXX-XXXX");
+        row(swell::tr("Key", "Clé", "Clave"), info.key.isEmpty() ? String::fromUTF8("—") : info.key.substring(0, 11) + "-XXXX-XXXX");
     } else {
-        row("Statut", String::fromUTF8("Non activée"), Colour(0xffff6b6b));
+        row(swell::tr("Status", "Statut", "Estado"), swell::tr("Not activated", "Non activée", "No activada"), Colour(0xffff6b6b));
         r.removeFromTop(84);
     }
 
-    section(String::fromUTF8("BANQUE DE SONS"));
+    section(swell::tr("SOUND BANK", "BANQUE DE SONS", "BANCO DE SONIDOS"));
     auto path = proc.libraryRoot().getFullPathName().replace(File::getSpecialLocation(File::userHomeDirectory).getFullPathName(), "~");
-    row("Dossier", path, proc.catalog().empty() ? Colour(0xffff6b6b) : colours::cream.withAlpha(0.65f), 170);
-    row("Presets", String(proc.catalog().total()) + String::fromUTF8(" presets · 6 catégories · ") + String((int) proc.favourites().size()) + " favoris",
+    row(swell::tr("Folder", "Dossier", "Carpeta"), path, proc.catalog().empty() ? Colour(0xffff6b6b) : colours::cream.withAlpha(0.65f), 170);
+    row("Presets", String(proc.catalog().total()) + swell::tr(" presets · 6 categories · ", " presets · 6 catégories · ", " presets · 6 categorías · ")
+                      + String((int) proc.favourites().size()) + swell::tr(" favorites", " favoris", " favoritos"),
         colours::cream.withAlpha(0.65f), 110);
 
-    section(String::fromUTF8("TAILLE DE LA FENÊTRE"));
+    section(swell::tr("WINDOW SIZE", "TAILLE DE LA FENÊTRE", "TAMAÑO DE LA VENTANA"));
     r.removeFromTop(40);
 
-    section(String::fromUTF8("À PROPOS"));
-    row("Version", "Swell Essential Guitar " JucePlugin_VersionString);
-    row("Site", String::fromUTF8("Swell Audio · swell-audio.fr"));
+    section(swell::tr("ABOUT", "À PROPOS", "ACERCA DE"));
+    row(swell::tr("Version", "Version", "Versión"), "Swell Essential Guitar " JucePlugin_VersionString);
+    row(swell::tr("Website", "Site", "Web"), String::fromUTF8("Swell Audio · swell-audio.fr"));
 }
 
 void Settings::resized()
@@ -426,22 +433,28 @@ void Settings::resized()
 
 Welcome::Welcome(Processor& p, const Fonts& f) : proc(p), fonts(f)
 {
-    download.setTitle(String::fromUTF8("Télécharger la banque"));
+    download.setTitle(swell::tr("Download the bank", "Télécharger la banque", "Descargar el banco"));
     download.painter = [this](Graphics& g, Rectangle<float> r, bool over, bool) {
-        drawPill(g, r, String::fromUTF8("Télécharger la banque (") + bankSize + ")", over, true, fonts);
+        drawPill(g, r, swell::tr("Download the bank (", "Télécharger la banque (", "Descargar el banco (")
+                           + (swell::language() == swell::Lang::fr ? String(bankSize) : String(bankSize).replace(" Mo", " MB")) + ")", over, true, fonts);
     };
     download.onClick = [] { URL(bankDownloadUrl).launchInDefaultBrowser(); };
-    choose.setTitle("Choisir le dossier");
-    choose.painter = [this](Graphics& g, Rectangle<float> r, bool over, bool) { drawPill(g, r, "Choisir le dossier", over, false, fonts); };
+    choose.setTitle(swell::tr("Choose folder", "Choisir le dossier", "Elegir carpeta"));
+    choose.painter = [this](Graphics& g, Rectangle<float> r, bool over, bool) {
+        drawPill(g, r, swell::tr("Choose folder", "Choisir le dossier", "Elegir carpeta"), over, false, fonts);
+    };
     choose.onClick = [this] {
-        chooser = std::make_unique<FileChooser>(String::fromUTF8("Sélectionne le dossier « ") + bankFolderName + String::fromUTF8(" »"),
+        chooser = std::make_unique<FileChooser>(swell::tr("Select the folder \"", "Sélectionne le dossier « ", "Selecciona la carpeta «") + bankFolderName
+                                                    + swell::tr("\"", " »", "»"),
                                                 File::getSpecialLocation(File::userHomeDirectory).getChildFile("Downloads"));
         chooser->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this](const FileChooser& fc) {
             if (fc.getResult().isDirectory()) { proc.setLibraryRoot(fc.getResult()); if (onBankChanged) onBankChanged(); repaint(); }
         });
     };
-    retry.setTitle("Rechercher");
-    retry.painter = [this](Graphics& g, Rectangle<float> r, bool over, bool) { drawPill(g, r, "Rechercher", over, false, fonts); };
+    retry.setTitle(swell::tr("Search again", "Rechercher", "Buscar"));
+    retry.painter = [this](Graphics& g, Rectangle<float> r, bool over, bool) {
+        drawPill(g, r, swell::tr("Search again", "Rechercher", "Buscar"), over, false, fonts);
+    };
     retry.onClick = [this] { proc.setLibraryRoot(defaultLibrary()); if (onBankChanged) onBankChanged(); repaint(); };
     for (auto* b : { &download, &choose, &retry }) addAndMakeVisible(b);
 }
@@ -461,20 +474,28 @@ void Welcome::paint(Graphics& g)
     auto r = c.reduced(36, 30);
     g.setColour(colours::cream.withAlpha(0.6f));
     g.setFont(fonts.ui(11.0f).withExtraKerningFactor(0.3f));
-    g.drawText(String::fromUTF8("PREMIÈRE UTILISATION"), r.removeFromTop(18), Justification::centredLeft);
+    g.drawText(swell::tr("FIRST LAUNCH", "PREMIÈRE UTILISATION", "PRIMER USO"), r.removeFromTop(18), Justification::centredLeft);
     g.setColour(colours::cream);
     g.setFont(fonts.script(44.0f));
-    g.drawText("Bienvenue", r.removeFromTop(58), Justification::centredLeft);
+    g.drawText(swell::tr("Welcome", "Bienvenue", "Bienvenido"), r.removeFromTop(58), Justification::centredLeft);
     g.setFont(fonts.ui(13.0f, false));
     g.setColour(colours::cream.withAlpha(0.75f));
-    g.drawFittedText(String::fromUTF8("Les sons de Swell Essential Guitar se téléchargent à part, une seule fois. Trois étapes :"),
+    g.drawFittedText(swell::tr("Swell Essential Guitar's sounds are downloaded separately, just once. Three steps:",
+                               "Les sons de Swell Essential Guitar se téléchargent à part, une seule fois. Trois étapes :",
+                               "Los sonidos de Swell Essential Guitar se descargan aparte, una sola vez. Tres pasos:"),
                      r.removeFromTop(24).toNearestInt(), Justification::centredLeft, 1);
     r.removeFromTop(14);
 
     const String steps[] {
-        String::fromUTF8("Télécharge la banque de sons (bouton orange ci-dessous)."),
-        String::fromUTF8("Double-clique sur le zip téléchargé. Range le dossier « ") + bankFolderName + String::fromUTF8(" » où tu veux (Musique, par exemple)."),
-        String::fromUTF8("Clique sur « Choisir le dossier » et sélectionne-le. C'est fini : le plugin s'en souvient."),
+        swell::tr("Download the sound bank (orange button below).", "Télécharge la banque de sons (bouton orange ci-dessous).",
+                  "Descarga el banco de sonidos (botón naranja de abajo)."),
+        swell::tr("Double-click the downloaded zip. Put the \"", "Double-clique sur le zip téléchargé. Range le dossier « ",
+                  "Haz doble clic en el zip descargado. Guarda la carpeta «") + bankFolderName
+            + swell::tr("\" folder wherever you like (Music, for example).", " » où tu veux (Musique, par exemple).",
+                        "» donde quieras (Música, por ejemplo)."),
+        swell::tr("Click \"Choose folder\" and select it. Done: the plugin remembers it.",
+                  "Clique sur « Choisir le dossier » et sélectionne-le. C'est fini : le plugin s'en souvient.",
+                  "Haz clic en «Elegir carpeta» y selecciónala. Listo: el plugin la recuerda."),
     };
     for (int i = 0; i < 3; ++i) {
         auto line = r.removeFromTop(46);
@@ -493,7 +514,9 @@ void Welcome::paint(Graphics& g)
     g.setColour(colours::cream.withAlpha(0.45f));
     g.setFont(fonts.ui(11.0f, false));
     auto foot = c.reduced(36, 24).removeFromBottom(18);
-    g.drawText(String::fromUTF8("Le plugin cherche aussi tout seul dans Téléchargements, Bureau et Musique. Dossier modifiable plus tard dans les Réglages."),
+    g.drawText(swell::tr("The plugin also looks in Downloads, Desktop and Music on its own. You can change the folder later in Settings.",
+                         "Le plugin cherche aussi tout seul dans Téléchargements, Bureau et Musique. Dossier modifiable plus tard dans les Réglages.",
+                         "El plugin también busca solo en Descargas, Escritorio y Música. Puedes cambiar la carpeta después en Ajustes."),
                foot, Justification::centredLeft, true);
 }
 
@@ -534,18 +557,18 @@ MainView::MainView(Processor& p) : proc(p), keyboard(p.keyboard, fonts), browser
     };
     prev.painter = arrow(true);
     next.painter = arrow(false);
-    prev.setTitle(String::fromUTF8("Preset précédent"));
-    next.setTitle("Preset suivant");
+    prev.setTitle(swell::tr("Previous preset", "Preset précédent", "Preset anterior"));
+    next.setTitle(swell::tr("Next preset", "Preset suivant", "Preset siguiente"));
     prev.onClick = [this] { proc.stepPreset(-1); };
     next.onClick = [this] { proc.stepPreset(1); };
 
-    presetButton.setTitle("Liste des presets");
+    presetButton.setTitle(swell::tr("Preset list", "Liste des presets", "Lista de presets"));
     presetButton.painter = [this](Graphics& g, Rectangle<float> r, bool over, bool) {
         if (over) { g.setColour(Colours::white.withAlpha(0.06f)); g.fillRoundedRectangle(r, r.getHeight() * 0.5f); }
         auto* info = proc.currentInfo();
         int c = proc.currentCategory();
         String catText = c >= 0 && c < (int) proc.catalog().categories.size() ? proc.catalog().categories[(size_t) c].name.toUpperCase() : String();
-        String name = info != nullptr ? info->display : String("Aucun preset");
+        String name = info != nullptr ? info->display : swell::tr("No preset", "Aucun preset", "Ningún preset");
         auto catFont = fonts.ui(11.0f).withExtraKerningFactor(0.14f);
         auto nameFont = fonts.ui(14.0f);
         float wc = textWidth(catFont, catText), wn = jmin(textWidth(nameFont, name), r.getWidth() - wc - 40);
@@ -561,8 +584,9 @@ MainView::MainView(Processor& p) : proc(p), keyboard(p.keyboard, fonts), browser
     };
     presetButton.onClick = [this] { if (browser.isVisible()) browser.setVisible(false); else browser.open(); };
 
-    gear.setTitle(String::fromUTF8("Réglages"));
-    gear.setTooltip(String::fromUTF8("Réglages : licence, banque de sons, taille de la fenêtre"));
+    gear.setTitle(swell::tr("Settings", "Réglages", "Ajustes"));
+    gear.setTooltip(swell::tr("Settings: licence, sound bank, window size", "Réglages : licence, banque de sons, taille de la fenêtre",
+                              "Ajustes: licencia, banco de sonidos, tamaño de la ventana"));
     gear.painter = [](Graphics& g, Rectangle<float> r, bool over, bool) {
         // Cog: eight teeth around a ring.
         auto c = r.getCentre();
@@ -583,7 +607,7 @@ MainView::MainView(Processor& p) : proc(p), keyboard(p.keyboard, fonts), browser
     };
     gear.onClick = [this] { settings.open(); };
 
-    star.setTitle("Ajouter aux favoris");
+    star.setTitle(swell::tr("Add to favorites", "Ajouter aux favoris", "Añadir a favoritos"));
     star.painter = [this](Graphics& g, Rectangle<float> r, bool over, bool) {
         const bool fav = proc.isFavourite(proc.currentCategory(), proc.currentPreset());
         drawStar(g, r.withSizeKeepingCentre(16, 16), fav, fav ? colours::accent : colours::cream.withAlpha(over ? 0.95f : 0.55f));
@@ -603,17 +627,19 @@ MainView::MainView(Processor& p) : proc(p), keyboard(p.keyboard, fonts), browser
             g.drawText(text, pill, Justification::centred);
         };
     };
-    eq.setTitle("EQ douceur");
+    eq.setTitle(swell::tr("Soft EQ", "EQ douceur", "EQ suave"));
     eq.setClickingTogglesState(true);
     eq.painter = pillPainter(eq, "EQ");
     eqAttachment = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment>(proc.params, "eq", eq);
-    eq.setTooltip(String::fromUTF8("Adoucit légèrement les bas médiums"));
+    eq.setTooltip(swell::tr("Gently softens the low mids", "Adoucit légèrement les bas médiums", "Suaviza ligeramente los medios graves"));
 
     slide.setTitle("Slide");
     slide.setClickingTogglesState(true);
     slide.painter = pillPainter(slide, "SLIDE");
     slideAttachment = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment>(proc.params, "slide", slide);
-    slide.setTooltip(String::fromUTF8("Notes liées : une note jouée pendant qu'une autre est tenue glisse depuis celle-ci"));
+    slide.setTooltip(swell::tr("Legato: a note played while another is held slides from it",
+                               "Notes liées : une note jouée pendant qu'une autre est tenue glisse depuis celle-ci",
+                               "Notas ligadas: una nota tocada mientras otra se mantiene se desliza desde ella"));
 
     for (int i = 0; i < 6; ++i) {
         tabs[(size_t) i].setTitle(categoryNames[i]);
@@ -668,14 +694,15 @@ String MainView::infoLine() const
 {
     auto& cats = proc.catalog().categories;
     if (proc.catalog().empty())
-        return String::fromUTF8("BIBLIOTHÈQUE INTROUVABLE — CLIQUEZ SUR LE DOSSIER EN HAUT À DROITE");
+        return swell::tr("LIBRARY NOT FOUND — CLICK THE FOLDER AT THE TOP RIGHT", "BIBLIOTHÈQUE INTROUVABLE — CLIQUEZ SUR LE DOSSIER EN HAUT À DROITE",
+                         "BIBLIOTECA NO ENCONTRADA — HAZ CLIC EN LA CARPETA ARRIBA A LA DERECHA");
     const int c = proc.currentCategory();
     if (proc.currentInfo() == nullptr) return {};
     auto& list = cats[(size_t) c].presets;
     String line = cats[(size_t) c].name.toUpperCase() + String::fromUTF8("  ·  ")
                 + String(proc.currentPreset() + 1).paddedLeft('0', 2) + " / " + String((int) list.size()).paddedLeft('0', 2);
     if (! proc.loading.load() && (proc.loadedCategory.load() != c || proc.loadedPreset.load() != proc.currentPreset()))
-        line << String::fromUTF8("  ·  SAMPLES ILLISIBLES");
+        line << swell::tr("  ·  UNREADABLE SAMPLES", "  ·  SAMPLES ILLISIBLES", "  ·  SAMPLES ILEGIBLES");
     return line;
 }
 
@@ -821,9 +848,9 @@ void MainView::paint(Graphics& g)
     };
     g.setFont(fonts.ui(11.0f).withExtraKerningFactor(0.3f));
     g.setColour(colours::cream.withAlpha(0.5f));
-    groupTitle("SON", knobs[0].slider, knobs[2].slider);
-    groupTitle("EFFETS", knobs[3].slider, knobs[5].slider);
-    groupTitle("SORTIE", knobs[6].slider, knobs[6].slider);
+    groupTitle(swell::tr("SOUND", "SON", "SONIDO"), knobs[0].slider, knobs[2].slider);
+    groupTitle(swell::tr("EFFECTS", "EFFETS", "EFECTOS"), knobs[3].slider, knobs[5].slider);
+    groupTitle(swell::tr("OUTPUT", "SORTIE", "SALIDA"), knobs[6].slider, knobs[6].slider);
     g.setColour(Colour(0x1ffff0dc));
     g.fillRect((float) (knobs[2].slider.getRight() + knobs[3].slider.getX()) * 0.5f, 470.0f, 1.0f, 140.0f);
     g.fillRect((float) (knobs[5].slider.getRight() + knobs[6].slider.getX()) * 0.5f, 470.0f, 1.0f, 140.0f);

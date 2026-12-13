@@ -1,7 +1,7 @@
 name: Windows
 on:
   push:
-    branches: [main]
+    branches: [main, english-default]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,6 +14,18 @@ jobs:
         run: cmake -S . -B build -A x64
       - name: Compiler
         run: cmake --build build --config Release --parallel 4 --target SwellEssentialGuitar_VST3 SwellEssentialGuitar_Standalone
+      - name: Verifier le runtime MSVC statique
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin introuvable" }
+          foreach ($bin in @('build/SwellEssentialGuitar_artefacts/Release/VST3/Swell Essential Guitar.vst3/Contents/x86_64-win/Swell Essential Guitar.vst3', 'build/SwellEssentialGuitar_artefacts/Release/Standalone/Swell Essential Guitar.exe')) {
+            if (!(Test-Path -LiteralPath $bin)) { throw "Binaire manquant : $bin" }
+            $deps = & $dumpbin.FullName /dependents $bin | Out-String
+            Write-Host $deps
+            if ($deps -match '(?i)vcruntime|msvcp|api-ms-win-crt') { throw "Dependance au runtime Visual C++ dans $bin" }
+          }
       - name: Empaqueter
         shell: pwsh
         run: |
@@ -24,4 +36,29 @@ jobs:
         with:
           name: Swell-Essential-Guitar-Windows
           path: package/Windows
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure universal Mac
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - name: Build release
+        run: cmake --build build --config Release --parallel 3
+      - name: Sign and package macOS bundles
+        run: |
+          mkdir -p package
+          cd build/SwellEssentialGuitar_artefacts/Release
+          for bundle in "AU/Swell Essential Guitar.component" "VST3/Swell Essential Guitar.vst3" "Standalone/Swell Essential Guitar.app"; do
+            codesign --force --deep -s - "$bundle"
+            codesign --verify --deep --strict "$bundle"
+          done
+          ditto -c -k --keepParent VST3 ../../../package/Swell-Essential-Guitar-macOS-VST3.zip
+          ditto -c -k --keepParent AU ../../../package/Swell-Essential-Guitar-macOS-AU.zip
+          ditto -c -k --keepParent Standalone ../../../package/Swell-Essential-Guitar-macOS-Standalone.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Swell-Essential-Guitar-macOS
+          path: package/*.zip
           if-no-files-found: error

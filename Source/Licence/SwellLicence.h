@@ -100,6 +100,8 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override { changeListenerCallback (nullptr); } // un essai peut finir pendant la session
     void submit();
+    // Clé posée par l'app Swell Audio (<Licences>/<produit>.key) : activation automatique, une seule fois.
+    void tryKeyFromApp();
     juce::Rectangle<int> cardBounds() const;
 
     juce::SharedResourcePointer<Licence> licence;
@@ -111,6 +113,7 @@ private:
     juce::HyperlinkButton accountLink, buyLink;
     juce::String status;
     bool statusIsError = false;
+    bool triedKeyFromApp = false;
 };
 
 // Écran d'activation posé par-dessus n'importe quelle fenêtre de plugin, en une ligne :
